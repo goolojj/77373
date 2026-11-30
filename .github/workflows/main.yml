@@ -1,0 +1,62 @@
+name: Build CIPH3R Boost v1 APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android Licenses
+        run: yes | sdkmanager --licenses || true
+
+      - name: Setup Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Auto-Unzip & Build CIPH3R Boost APK
+        run: |
+          if [ -f "Ciph3rBoost-v1.zip" ]; then
+            ZIP_FILE="Ciph3rBoost-v1.zip"
+          else
+            ZIP_FILE=$(ls -t *.zip 2>/dev/null | head -n 1)
+          fi
+
+          if [ -n "$ZIP_FILE" ]; then
+            echo "Found $ZIP_FILE -> extracting into app_extracted"
+            rm -rf app_extracted
+            unzip -q "$ZIP_FILE" -d app_extracted
+            cd app_extracted
+          fi
+
+          gradle assembleDebug --no-daemon
+
+          mkdir -p ../final_apk
+          APK_FILE=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          if [ -z "$APK_FILE" ]; then
+            echo "ERROR: APK not found!"
+            exit 1
+          fi
+          cp "$APK_FILE" ../final_apk/Ciph3rBoost-v1.apk
+
+      - name: Upload CIPH3R Boost APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ciph3rBoost-v1
+          path: final_apk/Ciph3rBoost-v1.apk
